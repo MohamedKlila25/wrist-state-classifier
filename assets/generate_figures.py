@@ -51,7 +51,7 @@ def lag():
         ax.text(x, y + 0.0012, f'{y:.3f}', ha='center', fontsize=9)
     ax.annotate('official 72', (0, 0.680), (2, 0.6865), color=ORANGE, fontsize=9, arrowprops=dict(arrowstyle='-', color=ORANGE))
     ax.annotate('official 74', (30, 0.699), (21.5, 0.7035), color=GREEN, fontsize=9, arrowprops=dict(arrowstyle='-', color=GREEN))
-    ax.set_xticks(lags), ax.set_xlabel('look-ahead of the smoothing (s)'), ax.set_ylabel('local macro-F1 (LOSO)')
+    ax.set_xticks(lags), ax.set_xlabel('look-ahead of the smoothing (s)'), ax.set_ylabel('local macro-F1\n(mean of natural and spliced views)')
     ax.set_ylim(0.674, 0.708)
     ax.set_title('Smoothing look-ahead', loc='left', fontsize=11, color=INK)
     save(fig, 'lag.png')
@@ -80,7 +80,7 @@ def rfe():
     ax.plot(d.index, d.pts, 'o-', color=BLUE, lw=2)
     ax.axhline(0, color=INK, lw=1), ax.axhspan(-1, 1, color=GRID, alpha=0.6, zorder=0)
     ax.text(196, 0.45, 'noise band (+-1 pt)', ha='right', fontsize=8, color=MUTED)
-    ax.set_xlabel('number of features kept'), ax.set_ylabel('official points vs 197 features')
+    ax.set_xlabel('number of features kept'), ax.set_ylabel('points vs 197 features (local)')
     ax.invert_xaxis()
     ax.set_title('Nested feature elimination: the curve is flat from 197 to 60', loc='left', fontsize=11, color=INK)
     save(fig, 'rfe.png')
@@ -130,7 +130,7 @@ def families():
     for yy, x in zip(y, v):
         ax.text(x - 0.08, yy, f'{x:.2f}', ha='right', va='center', fontsize=9)
     ax.set_yticks(y), ax.set_yticklabels(f), ax.set_xlim(-3.7, 0), ax.grid(axis='y', visible=False)
-    ax.set_xlabel('official points lost when the family is removed')
+    ax.set_xlabel('points lost when the family is removed (local estimate, 80 x macro-F1)')
     ax.set_title('Every signal family helps', loc='left', fontsize=11, color=INK)
     save(fig, 'families.png')
 
