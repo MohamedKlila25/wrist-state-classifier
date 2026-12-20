@@ -1,4 +1,4 @@
-"""README figures (PNG). Run from the repository root:  python assets/generate_figures.py
+"""README charts (PNG); pipeline.png and hmm.png are hand-drawn and not generated here. Run from the repository root:  python assets/generate_figures.py
 
 Every number below was measured and is documented in docs/ and reports/ (source named in each function).
 The nested-RFE curve is read from assets/rfe_curve.csv.
@@ -11,7 +11,6 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
-from matplotlib.patches import FancyBboxPatch  # noqa: E402
 
 OUT = Path(__file__).resolve().parent
 INK, MUTED, GRID = '#1f2937', '#6b7280', '#e5e7eb'
@@ -26,32 +25,6 @@ def save(fig, name):
     fig.savefig(OUT / name)
     plt.close(fig)
     print('wrote', name)
-
-
-def pipeline():
-    """Pipeline of one run() call (docs/features.md, wrist_state_classifier.py)."""
-    fig, ax = plt.subplots(figsize=(11, 3.4))
-    ax.set_xlim(0, 100), ax.set_ylim(0, 34), ax.axis('off')
-
-    def box(x, w, title, body, fc='#f3f4f6', ec=MUTED):
-        ax.add_patch(FancyBboxPatch((x, 3), w, 27, boxstyle='round,pad=0.4,rounding_size=1.2', fc=fc, ec=ec, lw=1))
-        ax.text(x + w / 2, 28, title, ha='center', va='top', weight='bold', fontsize=9.5, color=INK)
-        ax.text(x + w / 2, 24, body, ha='center', va='top', fontsize=7.8, color=INK, linespacing=1.4)
-
-    def arrow(x0, x1):
-        ax.annotate('', (x1, 16.5), (x0, 16.5), arrowprops=dict(arrowstyle='->', color=INK, lw=1.2))
-
-    box(0.5, 14, 'E4 recording', 'BVP 64 Hz\nEDA 4 Hz\nHR 1 Hz\ninter-beat intervals\nskin temperature 4 Hz\n\nfaulty values\nrepaired')
-    arrow(15.4, 18.4)
-    box(19, 11.5, '10 s blocks', 'grid from the\nfirst sample\n\n~210 blocks\nfor 35 min')
-    arrow(31.4, 34.4)
-    box(35, 27, '197 causal features', 'EDA level, tonic / phasic, SCR  43\nBVP energy, spectrum, beats,\npulse shape  39\ndevice HR 11 | E4 IBI 10 | temp 8\nload pack 35 | monotony 6 | deltas 8\nperson-relative ranks 32\n\nsamples up to the end of\nblock b only', '#eef4ff', BLUE)
-    arrow(62.4, 65.4)
-    box(66, 13, 'XGBoost', '500 rounds x 3\ndepth 6, ONNX\n1 thread\n\nP(Rest, Stress,\nActivity)')
-    arrow(79.4, 82.4)
-    box(83, 16.5, 'HMM smoothing', 'forward filter\n+ next 3 blocks\n(30 s)\n\nclass weights\nR 0.8 / S 4 / A 1\n\none label per block')
-    ax.text(50, 32.2, 'One run() per recording on one CPU core', ha='center', fontsize=9, color=MUTED)
-    save(fig, 'pipeline.png')
 
 
 def score_history():
@@ -162,43 +135,6 @@ def families():
     save(fig, 'families.png')
 
 
-def hmm():
-    """HMM smoothing: transition structure (stay 0.9) and the fixed-lag window of the decision (lag 3)."""
-    from matplotlib.patches import Circle
-    fig, (a, b) = plt.subplots(1, 2, figsize=(11, 3.6), gridspec_kw={'width_ratios': [1, 1.25]})
-    a.set_xlim(-1.6, 1.6), a.set_ylim(-1.5, 1.6), a.axis('off'), a.set_aspect('equal'), a.grid(False)
-    pos = {'Rest': (-1.0, -0.6), 'Stress': (0.0, 1.0), 'Activity': (1.0, -0.6)}
-    cols = {'Rest': '#5b8def', 'Stress': ORANGE, 'Activity': GREEN}
-    for k, (x, y) in pos.items():
-        a.add_patch(Circle((x, y), 0.36, fc=cols[k], ec=INK, lw=1.2, alpha=0.9))
-        a.text(x, y, k, ha='center', va='center', color='white', weight='bold', fontsize=9)
-    names = list(pos)
-    for i, u in enumerate(names):
-        for v in names[i + 1:]:
-            (x0, y0), (x1, y1) = pos[u], pos[v]
-            a.annotate('', (x1, y1), (x0, y0), arrowprops=dict(arrowstyle='<->', color=MUTED, lw=1.1, shrinkA=22, shrinkB=22))
-            a.text((x0 + x1) / 2 * 1.12, (y0 + y1) / 2 * 1.12 - 0.04, '0.05', fontsize=8.5, color=INK, ha='center')
-    for k, (x, y) in pos.items():
-        tx, ty = {'Rest': (x - 0.25, y - 0.62), 'Activity': (x + 0.25, y - 0.62), 'Stress': (x + 0.62, y + 0.12)}[k]
-        a.text(tx, ty, 'stay 0.9', fontsize=8.5, color=BLUE, ha='center')
-    a.set_title('3-state HMM, one step = one 10 s block', loc='left', fontsize=10.5, color=INK)
-    b.set_xlim(-0.5, 9.5), b.set_ylim(0, 4), b.axis('off'), b.grid(False)
-    for i in range(10):
-        c = '#dbe7fb' if i < 5 else ('#fde3d9' if i < 9 else '#f3f4f6')
-        if i == 5:
-            c = BLUE
-        b.add_patch(FancyBboxPatch((i - 0.4, 1.7), 0.8, 0.8, boxstyle='round,pad=0.02,rounding_size=0.1', fc=c, ec=MUTED, lw=0.8))
-        b.text(i, 2.1, f'b{i - 5:+d}' if i != 5 else 'b', ha='center', va='center', fontsize=8.5, color='white' if i == 5 else INK)
-    b.annotate('', (4.4, 3.05), (-0.4, 3.05), arrowprops=dict(arrowstyle='->', color=BLUE, lw=1.3))
-    b.text(2, 3.3, 'forward filter alpha: everything up to block b', ha='center', fontsize=8.8, color=BLUE)
-    b.annotate('', (8.4, 1.15), (5.6, 1.15), arrowprops=dict(arrowstyle='<-', color=ORANGE, lw=1.3))
-    b.text(7, 0.7, 'backward pass beta: next 3 blocks (30 s)', ha='center', fontsize=8.8, color=ORANGE)
-    b.text(9, 1.15, 'not used', ha='center', fontsize=8, color=MUTED)
-    b.text(2, 0.2, 'label(b) = argmax( alpha_b  x  beta_b  x  class weights )', ha='left', fontsize=9.2, color=INK, weight='bold')
-    b.set_title('Fixed-lag smoothing: the only look-ahead is lag = 3 blocks', loc='left', fontsize=10.5, color=INK)
-    save(fig, 'hmm.png')
-
-
 if __name__ == '__main__':
-    for fn in (pipeline, score_history, lag, models, rfe, speed, robustness, families, hmm):
+    for fn in (score_history, lag, models, rfe, speed, robustness, families):
         fn()

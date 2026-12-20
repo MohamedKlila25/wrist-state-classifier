@@ -37,50 +37,117 @@ Feature families: EDA (tonic / phasic, skin conductance responses), BVP (energy,
 
 ## Feature formulas
 
-Notation: block $b$ lasts 10 s, $x_b$ is a block value, $\mathrm{EMA}_H$ is the causal exponential moving average over blocks with half-life $H$ (smoothing $\alpha = 1 - 0.5^{1/H}$), and $\bar{x}_{b}^{(w)}$ is the mean over the last $w$ blocks. Every window ends at block $b$.
+`x_b` is the value of a signal in block `b` (10 s). Every window ends at block `b`, never later. The main formulas are below, and all 197 definitions are in [`docs/feature_dictionary.md`](docs/feature_dictionary.md).
 
-| family | feature | formula |
-|---|---|---|
-| EDA level | change over 30 s, 1 min | $\bar{e}_b^{(1)} - \bar{e}_{b-3}^{(1)}$, $\;\bar{e}_b^{(3)} - \bar{e}_{b-3}^{(3)}$ |
-| EDA, person-relative level | log ratio to the running minimum | $\log\dfrac{\bar{e}_b^{(3)} + 0.05}{\min_{k \le b}\bar{e}_k^{(3)} + 0.05}$ |
-| EDA tonic / phasic | tonic, phasic | $\text{tonic}_t = \min(e_{t-31}, \dots, e_t)$ (8 s), $\;\text{phasic}_t = e_t - \text{tonic}_t$ |
-| Skin conductance responses | count over 1 / 3 min | peaks of $s_t = \tfrac14\sum_{i=0}^{3} e_{t-i}$ with prominence $\ge 0.01$ or $0.05\,\mu$S, counted in the block where they are confirmed (5.25 s later) |
-| Adaptive SCR onsets | threshold | $\text{thr}_b = \max\big(0.002,\; 3 \cdot 1.4826 \cdot \mathrm{MAD}(\dot e)_{\text{previous 12 blocks}}\big)$ |
-| Sympathetic EDA band | log power | $\log\big(\overline{y_t^2} + 10^{-10}\big)$, $y$ = EDA band-passed to 0.045-0.25 Hz |
-| BVP energy | log SD | $\log\big(\mathrm{SD}(v^{\text{filt}}) + 10^{-3}\big)$, $v^{\text{filt}}$ = BVP band-passed to 0.5-8 Hz |
-| BVP roughness (motion) | roughness | $\log\Big(\dfrac{\overline{\lvert \Delta v^{\text{raw}} \rvert}}{\mathrm{SD}(v^{\text{filt}})} + 10^{-3}\Big)$ |
-| BVP spectrum | optical heart rate, peak share | $60 \cdot \arg\max_{f \in [0.6, 3.5]\,\mathrm{Hz}} P(f)$, $\;\dfrac{\max_f P(f)}{\sum_{0.5\text{-}8\,\mathrm{Hz}} P(f)}$ |
-| Heart-rate mismatch | device vs optical | $\mathrm{HR}_b - \mathrm{HR}^{\text{spec}}_b$ |
-| Heartbeat variability | SDNN, RMSSD, pNN50 | $\mathrm{SD}(\mathrm{NN})$, $\;\sqrt{\overline{(\Delta \mathrm{NN})^2}}$, $\;\overline{\mathbb{1}[\lvert \Delta \mathrm{NN} \rvert > 50\,\mathrm{ms}]}$ |
-| | Poincare SD2 | $\sqrt{2\,\mathrm{SDNN}^2 - \tfrac12\,\mathrm{SDSD}^2}$ |
-| | normal-to-normal beat | $0.3 < \mathrm{IBI}_k < 1.6\,\mathrm{s}$ and $\lvert \mathrm{IBI}_k / \mathrm{IBI}_{k-1} - 1 \rvert < 0.25$ |
-| Pulse shape (per cycle) | amplitude, rise fraction, width | $A = v_{\text{peak}} - v_{\text{foot}}$, $\;\dfrac{t_{\text{peak}} - t_{\text{foot}}}{\text{cycle length}}$, $\;\dfrac{\text{area}}{A}$ |
-| Cross-signal | HR-EDA coupling | Pearson correlation of the 1 Hz series over 60 s (120 s for temperature pairs) |
-| | EDA per bpm | $\dfrac{\Delta_{30\text{s}}\,\mathrm{EDA}}{\lvert \Delta_{30\text{s}}\,\mathrm{HR} \rvert + 1}$ |
-| Load pack (7 series) | acute, ACWR | $\mathrm{EMA}_{3}(x)$, $\;\log\dfrac{\mathrm{EMA}_{3}(x) + 10^{-3}}{\mathrm{EMA}_{30}(x) + 10^{-3}}$ (difference for temperature, BVP, pulse) |
-| | z-score vs past 3 min | $\dfrac{x_b - \mu_{b-18:b-1}}{\sigma_{b-18:b-1} + 10^{-6}}$, clipped to $\pm 20$ |
-| | robust spike | $\dfrac{x_b - \mathrm{median}}{1.4826\,\mathrm{MAD} + 10^{-6}}$ over the 18 previous blocks, clipped to $\pm 20$ |
-| | slope over 2 min | least-squares slope of the last 12 blocks |
-| Monotony / strain (Foster) | monotony, strain | $\dfrac{\bar{x}^{(6)}}{\mathrm{SD}^{(6)}}$, $\;\log\big(1 + \lvert \textstyle\sum^{(6)} x \rvert \cdot \text{monotony}\big)$ |
-| **Person-relative** | percentile rank | $r_b = \dfrac{\#\{k \le b : x_k < x_b\} + \tfrac12 \#\{k \le b : x_k = x_b\}}{n_b}$, shrunk: $\dfrac{n_b\, r_b + 6 \cdot 0.5}{n_b + 6}$ |
-| | distance to personal floor | $x_b - P_{10}(x_0, \dots, x_b)$ |
-| | distance to recent median | $x_b - \mathrm{median}(x_{b-59}, \dots, x_b)$ |
+### 1. Sweat (EDA)
 
-The person-relative rows apply to 15 core signals (heart rate, EDA, tonic and phasic EDA, temperature, beat intervals, pulse amplitude and rise fraction, BVP energy and roughness, SCR count, RMSSD, HR and EDA SD): each person is compared with their own past, because absolute levels differ more between people than between states. All 197 definitions are in [`docs/feature_dictionary.md`](docs/feature_dictionary.md).
+The signal is split into a slow level and fast bursts. The slow level is the minimum of the last 8 s (32 samples):
+
+```math
+\text{tonic}_t = \min(e_{t-31}, \dots, e_t)
+\qquad\qquad
+\text{phasic}_t = e_t - \text{tonic}_t
+```
+
+The level is compared with the lowest level of the same person so far, which cancels the sensor gain:
+
+```math
+\text{level}_b = \log \frac{\bar e_b + 0.05}{\min_{k \le b} \bar e_k + 0.05}
+```
+
+Here the bar is the mean over 30 s. Peaks of at least 0.01 µS are counted as skin conductance responses over 1 and 3 min.
+
+### 2. Pulse (BVP)
+
+Heart-rate variability comes from the intervals NN between normal beats. It falls under stress and effort:
+
+```math
+\text{RMSSD} = \sqrt{\mathrm{mean}\,\left( (NN_{i+1} - NN_i)^2 \right)}
+```
+
+The share of each pulse spent rising is the best separator of Activity and Stress:
+
+```math
+\text{rise fraction} = \frac{t_{\text{peak}} - t_{\text{foot}}}{\text{length of the cycle}}
+```
+
+Roughness compares sample-to-sample jumps of the raw signal with the size of the filtered pulse. Motion makes it rise, so it replaces an accelerometer:
+
+```math
+\text{roughness} = \log\left( \frac{\mathrm{mean}\,|v_t - v_{t-1}|}{\mathrm{SD}\,(v^{\text{filtered}})} + 10^{-3} \right)
+```
+
+### 3. Heart rate and sweat together
+
+Mental stress moves sweat more than heart rate, and exercise does the opposite:
+
+```math
+\text{coupling} = \frac{\Delta_{30\,\text{s}}\,\text{EDA}}{|\Delta_{30\,\text{s}}\,\text{HR}| + 1}
+```
+
+### 4. Trends
+
+A fast average (half-life 30 s) is divided by a slow one (half-life 5 min). A sudden rise gives a positive value, a plateau gives zero:
+
+```math
+\text{trend}_b = \log \frac{\text{fast}_b + 10^{-3}}{\text{slow}_b + 10^{-3}}
+```
+
+The z-score says how unusual the block is compared with the 3 min before it:
+
+```math
+z_b = \frac{x_b - \mu_{\text{past 3 min}}}{\sigma_{\text{past 3 min}} + 10^{-6}}
+```
+
+### 5. Person-relative rank
+
+Resting levels differ more between people than between states. Each value is therefore ranked among the `n` blocks seen so far for the same person:
+
+```math
+r_b = \frac{\text{number of blocks below } x_b \;+\; \tfrac{1}{2}\,\text{number of blocks equal to } x_b}{n}
+```
+
+Early in a recording the history is short, so the rank is pulled towards 0.5:
+
+```math
+\text{rank}_b = \frac{n \, r_b + 6 \times 0.5}{n + 6}
+```
 
 ## Decision smoothing with a hidden Markov model
 
 ![hmm](assets/hmm.png)
 
-The classifier scores each block alone, but a real state lasts minutes, so an isolated flip is almost always an error. A 3-state HMM (Rest, Stress, Activity) turns the independent block probabilities into a consistent label sequence.
+**Why.** XGBoost scores each block alone. A real state lasts minutes, so one block that differs from its neighbours is usually an error. The HMM uses the neighbours to correct it.
 
-- **Transitions.** $T_{ii} = \text{stay} = 0.9$ and $T_{ij} = (1 - 0.9)/2 = 0.05$ for $i \neq j$. A state therefore lasts 10 blocks (100 s) on average.
-- **Emissions.** The model probabilities $p_b = (p_b^{\text{Rest}}, p_b^{\text{Stress}}, p_b^{\text{Activity}})$, clipped to $[10^{-6}, 1]$.
-- **Forward filter (causal).** $\alpha_b \propto (\alpha_{b-1}\,T) \odot p_b$, normalised to sum to 1, starting from the uniform distribution.
-- **Fixed-lag backward message.** With $\beta^{(\text{lag})}_{b+\text{lag}} = \mathbf{1}$, $\;\beta_b = T\,\big(p_{b+1} \odot \beta_{b+1}\big)$, normalised, computed over the next $\text{lag} = 3$ blocks only (fewer at the end of the recording).
-- **Decision.** $\hat{y}_b = \arg\max_c\; \alpha_b(c)\,\beta_b(c)\,w_c$ with class weights $w = (0.8,\ 4.0,\ 1.0)$ for (Rest, Stress, Activity). The large Stress weight offsets the rarity of Stress, which macro-F1 penalises.
+**Step 1: how states change.** From one block to the next, the state stays the same with probability 0.9 and moves to each other state with probability 0.05:
 
-The label of a block is final 30 s after the block ends; with `lag = 0` the pipeline is strictly causal (official score 72 instead of 74). `stay`, `lag` and the class weights are stored in the ONNX metadata and tuned on out-of-fold probabilities, nested over participant groups.
+```math
+T = \begin{pmatrix} 0.90 & 0.05 & 0.05 \\ 0.05 & 0.90 & 0.05 \\ 0.05 & 0.05 & 0.90 \end{pmatrix}
+```
+
+**Step 2: forward pass, the past and the present.** The belief of the previous block is moved by `T`, then multiplied by the XGBoost probabilities `p_b`:
+
+```math
+\alpha_b \;\propto\; (\alpha_{b-1} \, T) \odot p_b
+```
+
+**Step 3: backward pass, the next 30 s.** The same idea in reverse, over the next 3 blocks only, starting from 1 at block `b+3`:
+
+```math
+\beta_b \;\propto\; T \, (p_{b+1} \odot \beta_{b+1})
+```
+
+**Step 4: decision.** The label is the class with the largest product:
+
+```math
+\text{label}_b = \arg\max_{c} \; \alpha_b(c) \times \beta_b(c) \times w_c
+\qquad\quad
+w = (0.8,\; 4.0,\; 1.0)
+```
+
+The weights are for Rest, Stress and Activity. Stress is rare, and macro-F1 counts it as much as the other classes, so it gets a larger weight.
+
+**Effect.** The label of a block is final 30 s after the block ends. This delay raised the official score from 72 to 74. Without it (`lag = 0`) the system is strictly causal.
 
 ![lag](assets/lag.png)
 
