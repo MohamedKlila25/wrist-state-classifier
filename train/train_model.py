@@ -13,7 +13,7 @@ scripts/lab20.py; this script re-implements exactly the parts used by that final
   features   197 causal block features (10 s blocks) = wrist_state_classifier.FEATURES, computed by the final runtime itself
              (wrist_state_classifier.read_sensors -> Grid -> build_features, the exact code path of run(), input sanitation
              included), so training == inference. The development runtime that produced the submitted trees
-             (submission_src/wrist_v8.py) gives the same values on the training rows (see README_train.md).
+             (submission_src/wrist_v8.py) gives the same values on the training rows.
   rows       per participant: every natural recording + 2 "spliced" training recordings (all of the participant's
              recordings cut into 60-240 s pieces at phase boundaries, shuffled and concatenated; numpy
              default_rng(1000 k + seed), seed 1 and 2, k = 1-based rank of the participant id); a block is kept if it
@@ -30,7 +30,7 @@ scripts/lab20.py; this script re-implements exactly the parts used by that final
   export     onnxmltools.convert_xgboost (target opset 15, ZipMap removed, output 'probabilities'), the 19 metadata
              keys of wrist_state_classifier.onnx, zip = wrist_state_classifier.py + wrist_state_classifier.onnx.
 
-Determinism (measured, see README_train.md): on one machine the result is bit-identical run to run and for any
+Determinism: on one machine the result is bit-identical run to run and for any
 --nthread (2 and 4 threads give the same trees). Across platforms it is NOT bit-identical: v20 was fitted on Linux
 (Python 3.12, numpy 2.5.5); on Windows the row / column sampling of XGBoost draws other rows from the same seed
 (tree 0 already splits ibi_mean_60 at another threshold) and 5 of the 197 features differ slightly, so the trees differ

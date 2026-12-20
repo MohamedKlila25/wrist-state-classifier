@@ -1,11 +1,10 @@
-"""One entry point for every task of the final project (run from anywhere; paths are relative to this file).
+"""One entry point for every task of the project (run from anywhere; paths are relative to this file).
 
     python cli.py test     [--pytest] [extra args]   robustness tests (65 cases + degradation study)
     python cli.py bench    [extra args]              speed / memory / complexity on one pinned core
-    python cli.py verify   [zip] [extra args]        official-style check of the submission zip
+    python cli.py verify   [zip] [extra args]        check of the competition zip
     python cli.py package  [extra args]              build build/wrist_state_classifier.zip from the runtime + ONNX
     python cli.py train    [extra args]              rebuild the model from the raw data -> build/
-    python cli.py compare  [extra args]              retrained package (build/) vs submitted zip
 
 Extra arguments are passed unchanged to the underlying script (see its --help):
     test    -> tests/test_robustness.py   (--pkg, --module, --md, --json, --no-degradation)
@@ -13,7 +12,6 @@ Extra arguments are passed unchanged to the underlying script (see its --help):
     verify  -> tools/verify_submission_zip.py        (zip, --data)
     package -> tools/build_submission_zip.py           (--py, --onnx, --out)
     train   -> train/train_model.py         (--data, --out, --device, --nthread, --tune-post, --v20-features, ...)
-    compare -> train/compare_with_submitted_model.py        (--data, --ref, --new, --json)
 The training data folder is --data, else $WRIST_DATA, else <repository>/data.
 """
 from __future__ import annotations
@@ -30,7 +28,6 @@ SCRIPTS = {
     'verify': FINAL / 'tools' / 'verify_submission_zip.py',
     'package': FINAL / 'tools' / 'build_submission_zip.py',
     'train': FINAL / 'train' / 'train_model.py',
-    'compare': FINAL / 'train' / 'compare_with_submitted_model.py',
 }
 
 
