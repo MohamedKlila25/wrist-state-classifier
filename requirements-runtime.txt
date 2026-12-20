@@ -1,0 +1,9 @@
+# Inference environment of the competition (Python 3.13): the six official packages, pinned like the organisers'
+# requirements. wrist_state_classifier.py imports numpy, pandas, scipy and onnxruntime; pyarrow reads the parquet files;
+# scikit-learn is part of the official environment but is not used at runtime.
+numpy~=2.5.4
+pandas~=3.1.0
+pyarrow~=26.0.0
+scipy~=1.18.1
+scikit-learn~=1.9.1
+onnxruntime~=1.31.1

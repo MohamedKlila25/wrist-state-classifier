@@ -1,0 +1,10 @@
+# Training / export / benchmark tools (never imported by wrist_state_classifier.py). Versions used for the final model.
+-r requirements-runtime.txt
+xgboost==3.4.1
+onnxmltools==1.16.0
+onnx==1.23.2
+joblib==1.6.0
+# benchmark only (tests/bench_resources.py)
+psutil==7.2.2
+threadpoolctl==3.8.0
+# optional: pytest (python final/run_all.py test --pytest); the tests also run as a plain script

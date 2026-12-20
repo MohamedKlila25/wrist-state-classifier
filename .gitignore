@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.mypy_cache/
+.venv/
+build/
+data/
+*.parquet
+.ipynb_checkpoints/
+competition_base_class.py
